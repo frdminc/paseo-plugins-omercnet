@@ -1,5 +1,37 @@
 # Changelog
 
+## [5.0.1](https://github.com/omercnet/paseo-plugins/compare/queens-v5.0.0...queens-v5.0.1) (2026-11-30)
+
+
+### Bug Fixes
+
+* **deps:** support Paseo 0.18.1 ([#709](https://github.com/omercnet/paseo-plugins/issues/709)) ([6365fba](https://github.com/omercnet/paseo-plugins/commit/6365fba8dcc7a16ffaa74ec3fa2f042a5d8b02e1))
+
+## [5.0.0](https://github.com/omercnet/paseo-plugins/compare/queens-v4.1.5...queens-v5.0.0) (2026-11-22)
+
+
+### ⚠ BREAKING CHANGES
+
+* **queens:** queens now requires Paseo ^0.13.0; Paseo 0.11 and 0.12 hosts can no longer load it.
+
+### Features
+
+* **queens:** import useToast from client/ui and require Paseo 0.13 or later ([#665](https://github.com/omercnet/paseo-plugins/issues/665)) ([fff9a07](https://github.com/omercnet/paseo-plugins/commit/fff9a0799b75799d72bcdb0adb8558214db79286))
+
+## [4.1.5](https://github.com/omercnet/paseo-plugins/compare/queens-v4.1.4...queens-v4.1.5) (2026-11-20)
+
+
+### Bug Fixes
+
+* **deps:** support Paseo 0.17.0-beta.1 ([b099c0e](https://github.com/omercnet/paseo-plugins/commit/b099c0ef5e1268127e84e382b8452a83413d8952))
+
+## [4.1.4](https://github.com/omercnet/paseo-plugins/compare/queens-v4.1.3...queens-v4.1.4) (2026-11-14)
+
+
+### Bug Fixes
+
+* **queens:** leave helper agents out of the running-agent count ([#599](https://github.com/omercnet/paseo-plugins/issues/599)) ([97c7479](https://github.com/omercnet/paseo-plugins/commit/97c7479bcf01df66e74c470edf8426d757d9604b))
+
 ## [4.1.3](https://github.com/omercnet/paseo-plugins/compare/queens-v4.1.2...queens-v4.1.3) (2026-11-10)
 
 

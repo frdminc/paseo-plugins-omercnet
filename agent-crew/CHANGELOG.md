@@ -10,6 +10,27 @@
 - add an explicit pending-permission modal with Allow and Deny actions
 - pin Paseo plugin packages to `0.8.0-beta.1`
 
+## [4.1.6](https://github.com/omercnet/paseo-plugins/compare/agent-crew-v4.1.5...agent-crew-v4.1.6) (2026-11-30)
+
+
+### Bug Fixes
+
+* **deps:** support Paseo 0.18.1 ([#709](https://github.com/omercnet/paseo-plugins/issues/709)) ([6365fba](https://github.com/omercnet/paseo-plugins/commit/6365fba8dcc7a16ffaa74ec3fa2f042a5d8b02e1))
+
+## [4.1.5](https://github.com/omercnet/paseo-plugins/compare/agent-crew-v4.1.4...agent-crew-v4.1.5) (2026-11-20)
+
+
+### Bug Fixes
+
+* **deps:** support Paseo 0.17.0-beta.1 ([b099c0e](https://github.com/omercnet/paseo-plugins/commit/b099c0ef5e1268127e84e382b8452a83413d8952))
+
+## [4.1.4](https://github.com/omercnet/paseo-plugins/compare/agent-crew-v4.1.3...agent-crew-v4.1.4) (2026-11-14)
+
+
+### Bug Fixes
+
+* **agent-crew:** hide Paseo background helpers from the crew ([#600](https://github.com/omercnet/paseo-plugins/issues/600)) ([311d350](https://github.com/omercnet/paseo-plugins/commit/311d350c52e4104b8d1d6dacd9bcc0897fc09af0))
+
 ## [4.1.3](https://github.com/omercnet/paseo-plugins/compare/agent-crew-v4.1.2...agent-crew-v4.1.3) (2026-11-10)
 
 

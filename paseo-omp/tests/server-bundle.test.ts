@@ -89,7 +89,7 @@ describe("plugin server bundle", () => {
       description:
         "Paseo integration for OMP, including its direct provider and workspace tooling.",
       icon: "icon.png",
-      requirements: { paseo: "^0.14.0 || ^0.15.0 || ^0.16.0" },
+      requirements: { paseo: "^0.14.0 || ^0.15.0 || ^0.16.0 || ^0.17.0 || ^0.18.0" },
       build: [["node", "scripts/prepare-dependencies.mjs"]],
     });
     const packageManifest = JSON.parse(await readFile(join(pluginRoot, "package.json"), "utf8"));
@@ -102,7 +102,7 @@ describe("plugin server bundle", () => {
     expect(packageManifest.files).not.toContain("tests");
     expect(packageManifest.files).toContain("icon.png");
     expect(await readFile(join(pluginRoot, "README.md"), "utf8")).toContain(
-      "Paseo `^0.14.0 || ^0.15.0 || ^0.16.0`",
+      "Paseo `^0.14.0 || ^0.15.0 || ^0.16.0 || ^0.17.0 || ^0.18.0`",
     );
     const releaseConfig = JSON.parse(
       await readFile(join(pluginRoot, "..", "release-please-config.json"), "utf8"),
@@ -207,6 +207,7 @@ describe("plugin server bundle", () => {
           expect.arrayContaining([
             "paseo-omp.cancel-subagent",
             "paseo-omp.steer-subagent",
+            "paseo-omp.session-model-provider",
             "paseo-omp.get-image",
             "paseo-omp.resolve-generated-images",
             "paseo-omp.list-accounts",
@@ -247,6 +248,14 @@ describe("plugin server bundle", () => {
         ) as { version: string };
         const supportReport = await supportRegistration?.[1]({ force: true });
         expect(supportReport?.report).toContain(`paseo_omp.version: ${packageManifest.version}`);
+        // The built route answers through the bundle's own session registry: an agent with no
+        // live OMP Plugin session gets the null fallback, not an error.
+        const providerRegistration = handlers.find(
+          ([contract]) => contract.name === "paseo-omp.session-model-provider",
+        );
+        expect(typeof providerRegistration?.[1]).toBe("function");
+        const lookupProvider = providerRegistration?.[1] as (input: { agentId: string }) => unknown;
+        expect(await lookupProvider({ agentId: "no-live-session" })).toEqual({ provider: null });
         expect(beforeHooks).toHaveLength(1);
         const [hookName, hook] = beforeHooks[0] as [
           string,

@@ -1,5 +1,46 @@
 # Changelog
 
+## [4.0.9](https://github.com/omercnet/paseo-plugins/compare/paseo-context-mode-v4.0.8...paseo-context-mode-v4.0.9) (2026-11-30)
+
+
+### Bug Fixes
+
+* **context-mode:** support analytics schema version 7 ([#705](https://github.com/omercnet/paseo-plugins/issues/705)) ([aa7a094](https://github.com/omercnet/paseo-plugins/commit/aa7a09437c10adf28b3df20156e21a5dee16cfeb))
+* **deps:** support Paseo 0.18.1 ([#709](https://github.com/omercnet/paseo-plugins/issues/709)) ([6365fba](https://github.com/omercnet/paseo-plugins/commit/6365fba8dcc7a16ffaa74ec3fa2f042a5d8b02e1))
+* **deps:** update dependency context-mode to v2.2.2 ([#691](https://github.com/omercnet/paseo-plugins/issues/691)) ([288e7d6](https://github.com/omercnet/paseo-plugins/commit/288e7d693c6cb35c46b19e661c4c801f45498d98))
+* **deps:** update dependency context-mode to v2.2.3 ([#704](https://github.com/omercnet/paseo-plugins/issues/704)) ([e0c1b87](https://github.com/omercnet/paseo-plugins/commit/e0c1b874ce2eca85dd1654fed3e6095fb4e91ea0))
+* **deps:** update dependency context-mode to v2.2.4 ([#708](https://github.com/omercnet/paseo-plugins/issues/708)) ([2704a64](https://github.com/omercnet/paseo-plugins/commit/2704a64e8499cfe6677938f89b43be8b0c313851))
+
+## [4.0.8](https://github.com/omercnet/paseo-plugins/compare/paseo-context-mode-v4.0.7...paseo-context-mode-v4.0.8) (2026-11-22)
+
+
+### Bug Fixes
+
+* **deps:** update dependency context-mode to v2.2.1 ([#674](https://github.com/omercnet/paseo-plugins/issues/674)) ([82c0176](https://github.com/omercnet/paseo-plugins/commit/82c0176c34b834ddb437aefcea6b3d204af061c1))
+
+## [4.0.7](https://github.com/omercnet/paseo-plugins/compare/paseo-context-mode-v4.0.6...paseo-context-mode-v4.0.7) (2026-11-20)
+
+
+### Bug Fixes
+
+* **context-mode:** detect OMP's own Context Mode 2.2 plugin ([#647](https://github.com/omercnet/paseo-plugins/issues/647)) ([3a67d11](https://github.com/omercnet/paseo-plugins/commit/3a67d113c2fe6a019c782fc29c29f91e2335646e))
+* **deps:** support Paseo 0.17.0-beta.1 ([b099c0e](https://github.com/omercnet/paseo-plugins/commit/b099c0ef5e1268127e84e382b8452a83413d8952))
+* **deps:** update dependency context-mode to v2.2.0 ([#646](https://github.com/omercnet/paseo-plugins/issues/646)) ([fe0b2d8](https://github.com/omercnet/paseo-plugins/commit/fe0b2d87dcd0741c87ae1a93cd9de531abded575))
+
+## [4.0.6](https://github.com/omercnet/paseo-plugins/compare/paseo-context-mode-v4.0.5...paseo-context-mode-v4.0.6) (2026-11-16)
+
+
+### Bug Fixes
+
+* **context-mode:** replace the D1 host update command with plugin upgrade advice ([#630](https://github.com/omercnet/paseo-plugins/issues/630)) ([00818ed](https://github.com/omercnet/paseo-plugins/commit/00818edd685673c62e06809d63342feb0f8588d5))
+
+## [4.0.5](https://github.com/omercnet/paseo-plugins/compare/paseo-context-mode-v4.0.4...paseo-context-mode-v4.0.5) (2026-11-14)
+
+
+### Bug Fixes
+
+* **deps:** update dependency context-mode to v2.1.7 ([#593](https://github.com/omercnet/paseo-plugins/issues/593)) ([3f033e9](https://github.com/omercnet/paseo-plugins/commit/3f033e90d04e548faad89847b06ce817d293096c))
+
 ## [4.0.4](https://github.com/omercnet/paseo-plugins/compare/paseo-context-mode-v4.0.3...paseo-context-mode-v4.0.4) (2026-11-11)
 
 

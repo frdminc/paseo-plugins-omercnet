@@ -1,5 +1,58 @@
 # Changelog
 
+## [4.3.0](https://github.com/omercnet/paseo-plugins/compare/shared-browser-v4.2.1...shared-browser-v4.3.0) (2026-11-30)
+
+
+### Features
+
+* **shared-browser:** expose native compose text action ([#695](https://github.com/omercnet/paseo-plugins/issues/695)) ([9e15488](https://github.com/omercnet/paseo-plugins/commit/9e15488c28b4ceb3bc1e7d7cb0d6d0da71bd01b5))
+
+
+### Bug Fixes
+
+* **deps:** support Paseo 0.18.1 ([#709](https://github.com/omercnet/paseo-plugins/issues/709)) ([6365fba](https://github.com/omercnet/paseo-plugins/commit/6365fba8dcc7a16ffaa74ec3fa2f042a5d8b02e1))
+* **deps:** update dependency agent-browser to v0.44.0 ([#698](https://github.com/omercnet/paseo-plugins/issues/698)) ([ab4f343](https://github.com/omercnet/paseo-plugins/commit/ab4f343a33669b068154456162bec490829851ef))
+* **deps:** update dependency agent-browser to v0.45.0 ([#711](https://github.com/omercnet/paseo-plugins/issues/711)) ([1baae45](https://github.com/omercnet/paseo-plugins/commit/1baae458e8a025948e72ad51b75aee3d40157cfc))
+
+## [4.2.1](https://github.com/omercnet/paseo-plugins/compare/shared-browser-v4.2.0...shared-browser-v4.2.1) (2026-11-22)
+
+
+### Bug Fixes
+
+* **deps:** support Paseo 0.17.1 ([#679](https://github.com/omercnet/paseo-plugins/issues/679)) ([b11912b](https://github.com/omercnet/paseo-plugins/commit/b11912b40e900ac5fd90072e692bb318680723d4))
+
+## [4.2.0](https://github.com/omercnet/paseo-plugins/compare/shared-browser-v4.1.12...shared-browser-v4.2.0) (2026-11-20)
+
+
+### Features
+
+* **shared-browser:** choose agents by label in the session-open hook ([#639](https://github.com/omercnet/paseo-plugins/issues/639)) ([@keithpk](https://github.com/keithpk)) ([295a889](https://github.com/omercnet/paseo-plugins/commit/295a889587b7ed5b19cdca7f4f0cd2484e6bc5e9))
+* **shared-browser:** choose which new agents get the browser tool ([#637](https://github.com/omercnet/paseo-plugins/issues/637)) ([@keithpk](https://github.com/keithpk)) ([069d8f8](https://github.com/omercnet/paseo-plugins/commit/069d8f8988ca433471b2c383979826ccb2edd7ae))
+
+
+### Bug Fixes
+
+* **deps:** support Paseo 0.17.0-beta.1 ([b099c0e](https://github.com/omercnet/paseo-plugins/commit/b099c0ef5e1268127e84e382b8452a83413d8952))
+* **shared-browser:** follow up on review notes from the label and path PRs ([#651](https://github.com/omercnet/paseo-plugins/issues/651)) ([@keithpk](https://github.com/keithpk)) ([7c6e708](https://github.com/omercnet/paseo-plugins/commit/7c6e7082e4057af93769a8f49085e9f569a588c8))
+* **shared-browser:** forward Android soft-keyboard Backspace and merge queued text ([#650](https://github.com/omercnet/paseo-plugins/issues/650)) ([7c0b2ae](https://github.com/omercnet/paseo-plugins/commit/7c0b2ae9f22b6cebef20d2bebfd43c5cb4455d8d)), refs [#583](https://github.com/omercnet/paseo-plugins/issues/583)
+* **shared-browser:** match workspaces by absolute directories only, and document path and mode behaviour ([#640](https://github.com/omercnet/paseo-plugins/issues/640)) ([@keithpk](https://github.com/keithpk)) ([f927b6e](https://github.com/omercnet/paseo-plugins/commit/f927b6e477d8d369d6ba4abbd71e179e69f568bb))
+
+## [4.1.12](https://github.com/omercnet/paseo-plugins/compare/shared-browser-v4.1.11...shared-browser-v4.1.12) (2026-11-16)
+
+
+### Bug Fixes
+
+* **deps:** update dependency agent-browser to v0.43.0 ([#629](https://github.com/omercnet/paseo-plugins/issues/629)) ([e407fbd](https://github.com/omercnet/paseo-plugins/commit/e407fbd1c3d9fe69583ca1ca6a8fb6e310d11e94))
+* **shared-browser:** add encoded video toggle, keep held gestures alive, recover expired tab polling ([#614](https://github.com/omercnet/paseo-plugins/issues/614)) ([e9c012b](https://github.com/omercnet/paseo-plugins/commit/e9c012bfa19fee70c4fb36c83befbc7a5a1f6a23))
+
+## [4.1.11](https://github.com/omercnet/paseo-plugins/compare/shared-browser-v4.1.10...shared-browser-v4.1.11) (2026-11-14)
+
+
+### Bug Fixes
+
+* **deps:** support Paseo 0.16.0-beta.2 ([#596](https://github.com/omercnet/paseo-plugins/issues/596)) ([052192f](https://github.com/omercnet/paseo-plugins/commit/052192f57495f3da8f94887495ff1fda0c0f04ff))
+* **deps:** update dependency agent-browser to v0.42.0 ([#610](https://github.com/omercnet/paseo-plugins/issues/610)) ([de723da](https://github.com/omercnet/paseo-plugins/commit/de723da538539cdf126aa9294670176f2dd430ba))
+
 ## [4.1.10](https://github.com/omercnet/paseo-plugins/compare/shared-browser-v4.1.9...shared-browser-v4.1.10) (2026-11-11)
 
 

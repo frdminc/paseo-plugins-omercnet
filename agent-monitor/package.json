@@ -1,6 +1,6 @@
 {
   "name": "@omercnet/paseo-agent-monitor",
-  "version": "4.4.4",
+  "version": "4.4.7",
   "type": "module",
   "description": "A Paseo plugin that provides a host-wide agent triage roster.",
   "license": "MIT",
@@ -16,7 +16,7 @@
   "publishConfig": {
     "access": "public"
   },
-  "packageManager": "bun@1.4.4",
+  "packageManager": "bun@1.4.5",
   "engines": {
     "node": ">=24"
   },
