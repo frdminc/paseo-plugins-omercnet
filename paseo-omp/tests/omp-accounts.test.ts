@@ -50,6 +50,7 @@ const { writeFileSync } = require("node:fs");
 const S = ${JSON.stringify(scenario)};
 const args = process.argv.slice(2);
 if (S.logFile) require("node:fs").appendFileSync(S.logFile, JSON.stringify(args) + "\\n");
+if (args.includes("--mode")) process.stdout.write(JSON.stringify({ type: "ready", protocolVersion: 1 }) + "\\n");
 const print = (value) => process.stdout.write(JSON.stringify(value) + "\\n");
 const fail = (message) => { process.stderr.write(message + "\\n"); process.exit(1); };
 if (S.delayMs && args[0] === "usage" && args[1] === "--json") { const fs = require("node:fs"); const n = fs.existsSync(S.delayFile) ? Number(fs.readFileSync(S.delayFile, "utf8")) : 0; fs.writeFileSync(S.delayFile, String(n + 1)); const wait = n === 1 ? S.delayMs : n === 2 ? S.delayMs * 2 : 0; if (wait) { const until = Date.now() + wait; while (Date.now() < until) {} } }
@@ -333,6 +334,58 @@ describe.skipIf(ON_WINDOWS)("listing", () => {
 
     expect(usedBy(3)).toBe(0.25);
     expect(usedBy(4)).toBe(0.9);
+  });
+
+  test("tags each login with its plan and organization instead of repeating it in the label", async () => {
+    const view = await (
+      await install({
+        usage: {
+          reports: [
+            {
+              provider: "anthropic",
+              fetchedAt: NOW,
+              limits: [limit("anthropic:5h", 0.25)],
+              metadata: {
+                accountId: "acc-a",
+                email: "a@example.test",
+                orgName: "Org A",
+              },
+            },
+            {
+              provider: "anthropic",
+              fetchedAt: NOW,
+              limits: [limit("anthropic:5h", 0.9)],
+              metadata: {
+                accountId: "acc-b",
+                email: "b@example.test",
+                orgName: "b@example.test's Organization",
+              },
+            },
+            {
+              provider: "openai-codex",
+              fetchedAt: NOW,
+              limits: [limit("openai-codex:5h", 0.1)],
+              metadata: {
+                accountId: "acc-c",
+                // A blank planType falls back to plan, as Copilot-style reports carry it.
+                planType: "  ",
+                plan: "self_serve_business_prolite",
+                orgName: "self_serve_business_prolite",
+              },
+            },
+          ],
+        },
+      })
+    ).list(undefined, false);
+    const shown = view.accounts.map(({ label, tags }) => ({ label, tags }));
+
+    expect(shown).toEqual([
+      { label: "a@example.test", tags: ["Org A"] },
+      // OMP's label names Org B, but the report says this login is the personal organization.
+      { label: "b@example.test (Org B)", tags: ["Personal"] },
+      { label: "c@example.test", tags: ["Business"] },
+      { label: "key", tags: [] },
+    ]);
   });
 
   test("does not guess between same-provider logins it cannot tell apart", async () => {

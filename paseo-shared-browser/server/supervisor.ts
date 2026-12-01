@@ -5,16 +5,18 @@ import { createServer, type Socket } from "node:net";
 import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import type { ZodType } from "zod";
-import type { BrowserFrame, BrowserState } from "../shared/browser";
+import type { BrowserFrame, BrowserState, BrowserVideoSettings } from "../shared/browser";
 import {
   beginBrowserGestureRpc,
   captureBrowserRpc,
   closeBrowserRpc,
   endBrowserGestureRpc,
+  keepAliveBrowserGestureRpc,
   MAX_BROWSER_TABS,
   navigateBrowserRpc,
   resizeBrowserRpc,
   sendBrowserInputRpc,
+  setBrowserVideoSettingsRpc,
   setCaptureDensityRpc,
   updateBrowserGestureRpc,
 } from "../shared/browser";
@@ -55,6 +57,14 @@ const MAX_GLOBAL_MEDIA_IN_FLIGHT = 48;
 const MAX_HEARTBEATS_IN_FLIGHT = 1;
 const AGENT_TICKET_TTL_MS = 10 * 60_000;
 const MAX_UNBOUND_AGENT_TICKETS = 256;
+// A session-open hook issues and then binds a ticket in two requests, so an agent archived between them must not
+// get a ticket bound after its revocation took its snapshot. Revocation records the agent with the last ticket
+// sequence number issued so far, and a later bind of any ticket at or below that number is refused; tickets issued
+// afterwards (the agent was restored) bind normally. A record is kept as long as an unbound ticket could still be
+// older than it, which is the unbound ticket lifetime.
+// Every interactive open of a label-selected agent binds a fresh ticket, so one agent keeps at most this many; the
+// oldest is dropped first.
+const MAX_BOUND_TICKETS_PER_AGENT = 8;
 type SupervisorTimer = NodeJS.Timeout;
 
 export interface RuntimeInstance {
@@ -65,6 +75,12 @@ export interface RuntimeOwner<Runtime extends RuntimeInstance = RuntimeInstance>
   create(workspaceId: string): Promise<Runtime>;
   request(runtime: Runtime, operation: string, input: JsonValue): Promise<JsonValue>;
   stop(runtime: Runtime): Promise<void>;
+  /** Effective host-wide encoded-video launch option, read fresh on every call. */
+  videoSettings?(): Promise<BrowserVideoSettings>;
+  /** Persist the choice; it applies to runtimes created afterwards. */
+  setVideoEnabled?(enabled: boolean): Promise<void>;
+  /** Encoded-video option this runtime was launched with. */
+  videoLaunched?(runtime: Runtime): boolean;
 }
 
 export interface RuntimeSupervisorOptions<Runtime extends RuntimeInstance> {
@@ -93,6 +109,7 @@ interface ActiveBridge {
 
 interface AgentBinding {
   issuedAt: number;
+  seq: number;
   ticket: string;
   agentId: string | null;
   workspaceId: string | null;
@@ -130,6 +147,8 @@ export class RuntimeSupervisor<Runtime extends RuntimeInstance = RuntimeInstance
   private readonly agentRequestContext = new AsyncLocalStorage<AgentPublicationContext>();
   private readonly agentBindings = new Map<string, AgentBinding>();
   private readonly agentTickets = new Map<string, Set<string>>();
+  private readonly revokedAgents = new Map<string, { ticketSeq: number; at: number }>();
+  private ticketSeq = 0;
   private activeBridge: ActiveBridge | null = null;
   private nextEpoch = 0;
   private bridgeTimer: SupervisorTimer | null = null;
@@ -406,6 +425,14 @@ export class RuntimeSupervisor<Runtime extends RuntimeInstance = RuntimeInstance
         throw new RuntimeProtocolError("RUNTIME_FAILURE", "Browser runtime was replaced");
       this.invalidateAgentObservations(workspaceId);
       this.revokeAgentControl(workspaceId);
+      // The runtime's viewers and targets die with it. Agents reattach to the next runtime's
+      // default page; advancing the revision rejects completions begun on the old tab.
+      for (const binding of this.agentBindings.values()) {
+        if (binding.workspaceId !== workspaceId) continue;
+        binding.viewerToken = null;
+        binding.tabId = null;
+        binding.selectionRevision++;
+      }
       await this.owner.stop(entry.runtime);
       if (this.workspaces.get(workspaceId) === entry) this.workspaces.delete(workspaceId);
     });
@@ -495,6 +522,11 @@ export class RuntimeSupervisor<Runtime extends RuntimeInstance = RuntimeInstance
         result = await this.browserPolicy.endGesture(endBrowserGestureRpc.input.parse(data));
         this.invalidateAgentObservationsForState(result);
         break;
+      case "gesture.keepalive":
+        result = await this.browserPolicy.keepAliveGesture(
+          keepAliveBrowserGestureRpc.input.parse(data),
+        );
+        break;
       case "list":
         result = { workspaceIds: await this.browserPolicy.listOpenWorkspaceIds() };
         break;
@@ -524,6 +556,25 @@ export class RuntimeSupervisor<Runtime extends RuntimeInstance = RuntimeInstance
         result = { archived: true };
         break;
       }
+      case "video.settings":
+        result = await this.videoSettings();
+        break;
+      case "video.set": {
+        const input = setBrowserVideoSettingsRpc.input.parse(data);
+        const setVideoEnabled = this.owner.setVideoEnabled?.bind(this.owner);
+        if (!setVideoEnabled)
+          throw new RuntimeProtocolError(
+            "INVALID_REQUEST",
+            "Encoded video settings are unavailable",
+          );
+        await this.browserPolicy.relaunchOpenBrowsers(
+          input.viewerToken,
+          () => setVideoEnabled(input.enabled),
+          () => this.staleVideoRuntimes(),
+        );
+        result = await this.videoSettings();
+        break;
+      }
       default:
         throw new RuntimeProtocolError(
           "INVALID_REQUEST",
@@ -532,6 +583,20 @@ export class RuntimeSupervisor<Runtime extends RuntimeInstance = RuntimeInstance
     }
     this.assertActiveBridge(bridgeId, epoch);
     return result as JsonValue;
+  }
+
+  private async videoSettings(): Promise<BrowserVideoSettings> {
+    return (await this.owner.videoSettings?.()) ?? { enabled: false, forcedByHost: false };
+  }
+
+  /** Live runtimes launched with an encoded-video option that differs from the effective one. */
+  private async staleVideoRuntimes(): Promise<{ workspaceId: string; runtimeId: string }[]> {
+    const launched = this.owner.videoLaunched?.bind(this.owner);
+    if (!launched) return [];
+    const { enabled } = await this.videoSettings();
+    return [...this.workspaces]
+      .filter(([, entry]) => !entry.lost && launched(entry.runtime) !== enabled)
+      .map(([workspaceId, entry]) => ({ workspaceId, runtimeId: entry.runtime.runtimeId }));
   }
 
   private issueAgentTicket(bridgeId: string, epoch: number, ticket: string): JsonValue {
@@ -551,6 +616,7 @@ export class RuntimeSupervisor<Runtime extends RuntimeInstance = RuntimeInstance
     this.agentBindings.set(ticket, {
       ticket,
       issuedAt: this.now(),
+      seq: ++this.ticketSeq,
       agentId: null,
       workspaceId: null,
       tabId: null,
@@ -577,6 +643,11 @@ export class RuntimeSupervisor<Runtime extends RuntimeInstance = RuntimeInstance
     if (this.archived.has(workspaceId)) this.workspaceArchived(workspaceId);
     if (binding.agentId && (binding.agentId !== agentId || binding.workspaceId !== workspaceId))
       throw new RuntimeProtocolError("AUTHENTICATION_FAILED", "Agent ticket is already bound");
+    const revoked = this.revokedAgents.get(agentId);
+    if (revoked && binding.seq <= revoked.ticketSeq) {
+      this.agentBindings.delete(ticket);
+      throw new RuntimeProtocolError("AUTHENTICATION_FAILED", "Agent was revoked");
+    }
     binding.agentId = agentId;
     binding.workspaceId = workspaceId;
     let tickets = this.agentTickets.get(agentId);
@@ -585,11 +656,20 @@ export class RuntimeSupervisor<Runtime extends RuntimeInstance = RuntimeInstance
       this.agentTickets.set(agentId, tickets);
     }
     tickets.add(ticket);
+    for (const oldest of tickets) {
+      if (tickets.size <= MAX_BOUND_TICKETS_PER_AGENT) break;
+      tickets.delete(oldest);
+      const dropped = this.agentBindings.get(oldest);
+      this.agentBindings.delete(oldest);
+      console.warn("[shared-browser] agent ticket cap reached; dropped the oldest bound ticket");
+      if (dropped?.viewerToken) void this.browserPolicy.detach(dropped.viewerToken).catch(() => {});
+    }
     return { bound: true };
   }
 
   private async revokeAgent(bridgeId: string, epoch: number, agentId: string): Promise<JsonValue> {
     this.assertActiveBridge(bridgeId, epoch);
+    this.revokedAgents.set(agentId, { ticketSeq: this.ticketSeq, at: this.now() });
     const tickets = this.agentTickets.get(agentId);
     if (!tickets) return { revoked: 0 };
     const viewers: string[] = [];
@@ -1112,6 +1192,8 @@ export class RuntimeSupervisor<Runtime extends RuntimeInstance = RuntimeInstance
     for (const [ticket, binding] of this.agentBindings)
       if (binding.agentId === null && binding.issuedAt <= deadline)
         this.agentBindings.delete(ticket);
+    for (const [agentId, revoked] of this.revokedAgents)
+      if (revoked.at <= deadline) this.revokedAgents.delete(agentId);
   }
 
   private armBridgeTimeout(bridge: ActiveBridge): void {

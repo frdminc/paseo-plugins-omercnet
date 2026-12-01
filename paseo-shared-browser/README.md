@@ -40,13 +40,15 @@ organization names.
   controller when a takeover is needed, and continues the selected action after control is granted.
   Closing a tab or browser still requires its own confirmation. Actions that need a fresh frame wait
   for one before sending input.
-- The plugin owns `agent-browser` version `0.42.0`, its IPC directory, and the Chromium executable.
+- The plugin owns `agent-browser` version `0.45.0`, its IPC directory, and the Chromium executable.
   It strips inherited `AGENT_BROWSER_*` variables and sets `AGENT_BROWSER_SOCKET_DIR`,
   `AGENT_BROWSER_IDLE_TIMEOUT_MS=0`, `AGENT_BROWSER_STREAM_PORT=0`, and
   `AGENT_BROWSER_NO_AUTO_DIALOG=1` itself.
 - By default every client receives JPEG frames from CDP `Page.startScreencast` or bounded
-  screenshots, and no capture extension is loaded into Chromium. When the daemon is started with
-  `PASEO_SHARED_BROWSER_VIDEO=1`, desktop/web clients with usable WebCodecs receive encoded
+  screenshots, and no capture extension is loaded into Chromium. When **Encoded video** is turned
+  on in the resolution menu (host-wide, any viewer can change it, open browsers restart to apply
+  it) or the daemon is started with `PASEO_SHARED_BROWSER_VIDEO=1` (which forces it on),
+  desktop/web clients with usable WebCodecs receive encoded
   workspace-tab video instead; other clients keep JPEG.
   Remote input supports mouse hover, wheel scrolling, continuous dragging, native touch pan/pinch,
   tap, double-tap, right-click, text, and special keys.
@@ -105,6 +107,14 @@ from `/usr/bin/chromium`. Install a non-Snap Chromium build with the system pack
 adding the plugin. Set `PASEO_SHARED_BROWSER_CHROMIUM_EXECUTABLE` to an absolute path when Chromium
 is installed elsewhere. The plugin does not emulate x64 Chromium on Linux.
 
+agent-browser 0.43 and newer ships its native binary in a per-platform optional package
+(`@agent-browser/cli-<os>-<arch>`), and runtime preparation stages the host's package into the
+runtime. Install the plugin's dependencies with scripts disabled (`npm install --ignore-scripts` or
+`npm ci --ignore-scripts`, which is what Paseo and `scripts/prepare-dependencies.mjs` do). When the
+platform package is missing, agent-browser's `postinstall` downloads a binary from GitHub releases
+without an integrity check; with scripts disabled, runtime preparation fails instead and names the
+missing package.
+
 Runtime preparation keeps no Chrome download cache. When it uses the upstream installer (every
 platform except Linux ARM64, unless `PASEO_SHARED_BROWSER_CHROMIUM_EXECUTABLE` is set), the
 installer runs with a private home inside the staging directory, so each preparation downloads the
@@ -125,7 +135,8 @@ jumps to the chosen workspace's browser panel.
 
 The plugin automatically injects its stdio MCP adapter only when a new, non-internal agent is
 created with a provider that accepts external MCP servers. Agents that already exist, resumed
-sessions, imported sessions, and Paseo's internal agents are not modified. Paseo's built-in OMP
+sessions, imported sessions, and Paseo's internal agents are not modified (the one exception is the labels list under
+"listed" mode, which is applied at every interactive session open, resumed sessions included). Paseo's built-in OMP
 provider accepts session MCP servers, so new OMP agents receive the adapter.
 Pi agents also receive the adapter, but require Pi's optional MCP support to
 launch it.
@@ -146,6 +157,43 @@ release control or the lease must expire before agent input can proceed on that 
 The provider launches the stdio adapter on the Paseo daemon host, beside the daemon-owned browser
 runtime. Web, desktop, and mobile clients never own or host the adapter or Chromium, and a client
 disconnect does not close or reset either process.
+
+### Choosing which agents get the tool
+
+By default every new agent gets the adapter. Settings, under Shared Browser, can restrict that:
+
+- **Every new agent** (the default) injects the adapter into every new agent, as above.
+- **Only the agents listed** injects it only into a new agent whose provider id is listed, or whose
+  workspace id or project id is listed, and into any agent that carries a listed label (below).
+  Separate entries with commas or new lines. An empty configuration means no agent.
+
+**Labels.** An entry is a label key (`team`: any agent with that label) or `key=value` (`team=blue`:
+that label with exactly that value). Matching is exact and case-sensitive. Labels are not on the
+`agent.create` request, only on the session-open request, so this is decided there, and it works
+differently from the other lists: a server returned from that hook lasts for that session only, while one
+added in `agent.create` is stored on the agent. So an agent with a matching label gets the adapter in
+every interactive session it opens (a new agent, a resume, a refresh, an import), each time with a fresh
+ticket bound to that agent and its workspace; the tickets are revoked together when the agent is
+archived, and an agent keeps at most eight bound tickets (the oldest is dropped first, its viewer is detached, and the log gets one line). A bind for a ticket that was issued before the agent was revoked is refused, however late it arrives; a ticket issued after the revocation, for example by a restored agent, binds normally. Helper (background) agents, history sessions and sessions without a workspace are skipped. If
+the ticket cannot be issued or bound the session opens without the tool and the log gets one line. In
+"Every new agent" mode this does nothing, because every new agent already has the tool; an agent that
+the create hook already gave a ticket is not given a second one.
+
+Labels are a convenience for choosing agents, not a lock. Any connected client with write access, and any agent
+that has Paseo tools, can set or delete labels on any agent, itself included, so a label does not keep an
+untrusted agent away from the browser.
+
+`agent.create` carries the provider and the working directory but no labels and no workspace id, so a
+workspace or project is matched by directory: the workspace whose directory is the agent's directory or
+the deepest one containing it. Both directories are normalized first (separators, `.` and `..` segments),
+so a path that climbs out of a workspace does not match it. The lookup includes background workspaces. If
+the list is longer than 20 pages of 200, or the lookup fails, those lists match nothing. Workspaces that
+share a directory cannot be told apart, so listing any of them matches them all. Matching is lexical: nothing on disk is consulted, so symlinks are not resolved and letter case is not folded. A path is only compared when it starts at a root (`/` or a drive such as `C:`); a relative workspace or agent directory never matches. Backslashes are read as separators and only drive paths are modelled, so a UNC path is not recognized (`\\server\share` reads as `/server/share`, and a bare `C:` reads as `C:/`) and a literal backslash in a POSIX file name counts as a separator. The settings read has a 2 second deadline, and a read that is too slow is treated like an unreadable setting, so every new agent gets the tool. The workspace lookup has its own 2 second deadline, and a timeout there counts as no match. Either timeout logs one line, and a slow lookup never holds up agent creation. The check runs before the adapter, its credential or the supervisor are set up, so
+an agent that is not allowed costs nothing. It applies to agents created after the setting is saved. A
+setting that cannot be read or is invalid falls back to every new agent, and the plugin log gets one line
+saying so. The settings screen reports an entry over 256 characters or a list over 200 entries instead of
+cutting it off. Changing the mode in the settings screen also saves the list text as typed, and shows
+the error instead of saving when a list does not parse.
 
 ## Runtime environment overrides
 
@@ -198,11 +246,12 @@ User-supplied `AGENT_BROWSER_*` variables are deliberately ignored.
   page instead. Fitting images stay centered without empty scroll ranges; a scrollbar on
   one axis does not force one on the other. Returning to Fit resets local offsets without
   reloading the page or image.
-- With `PASEO_SHARED_BROWSER_VIDEO=1` set in the daemon environment, desktop and web clients
+- With **Encoded video** on (resolution menu toggle, or `PASEO_SHARED_BROWSER_VIDEO=1` in the
+  daemon environment), desktop and web clients
   with WebCodecs play genuine encoded tab video (H264 when supported, otherwise VP8). The
   bundled capture helper, which holds `tabCapture` and `debugger` permissions, is then
   loaded into every workspace Chromium profile and captures the exact workspace tab, not a
-  screenshot loop or title-selected window. Without the variable the helper is never
+  screenshot loop or title-selected window. When encoded video is off the helper is never
   materialized or loaded, and clients show a one-time disabled reply then use JPEG.
   Android and other native apps use JPEG: the plugin SDK this package targets publishes no
   encoded-video surface, so native video is deferred until the host ships one.
@@ -308,10 +357,11 @@ User-supplied `AGENT_BROWSER_*` variables are deliberately ignored.
 - The address-bar Browser menu contains a Send keys submenu and reconnect actions. On desktop,
   keys open beside the menu; on compact screens, Back returns to the parent menu. Extra keys
   are no longer shown below the canvas or in a separate dialog.
-- On native phones and compact web layouts, Compose text in that menu opens an explicit local
-  draft for keyboard or IME text, inserted once into the focused page field when you choose
-  Done. Native phones have no live software-keyboard relay; compact web also keeps canvas
-  typing. Extra keys remain available in the Send keys submenu.
+- On native phones, the toolbar Pencil button labelled Compose text is the primary way to
+  open an explicit local draft. Compose text in the Browser menu is the alternative.
+  On compact web layouts, Compose text is available in that menu. Text is inserted once into
+  the focused page field when you choose Done. Native phones have no live software-keyboard
+  relay; compact web also keeps canvas typing. Extra keys remain available in Send keys.
 - Local plain-text paste is forwarded; remote copy/cut are not synchronized to the local clipboard.
 - The address-bar mobile toggle changes shared emulation while preserving the current display
   dimensions and capture density. Choose a resolution explicitly to change the display.
@@ -390,7 +440,9 @@ node scripts/test-panel-video-mounted.mjs --tooling-root /tmp/shared-browser-dom
 
 The panel fixture also accepts `handoff`, `rapid`, `continuous` and `admission`.
 Run each variant for changes to media handoff or input policy. The `settlement`
-fixture checks late replies across viewer and controller replacement. Delete
+fixture checks late replies across viewer and controller replacement. `compose-text`
+renders the native compose toolbar action, verifies the shared menu flow and checks
+that web omits the action with `--platform android` and `--platform web`. Delete
 the tooling directory when done.
 
 Use the same command with `--fixture density` for six mounted controller/density
@@ -431,7 +483,7 @@ runs the actual Paseo compiler on both plugin entries.
 Release Please maintains the version, changelog, component tag, and GitHub release from
 Conventional Commits in the monorepo.
 
-Both the Paseo daemon and app must satisfy `^0.13.0 || ^0.14.0 || ^0.15.0 || ^0.16.0`. Encoded video is opt-in on the daemon and
+Both the Paseo daemon and app must satisfy `^0.13.0 || ^0.14.0 || ^0.15.0 || ^0.16.0 || ^0.17.0 || ^0.18.0`. Encoded video is opt-in on the daemon and
 requires WebCodecs in a web client; JPEG is always available. The client surface uses React
 Native primitives and works in desktop, web, iOS, and Android Paseo clients.
 

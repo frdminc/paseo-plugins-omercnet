@@ -1,3 +1,4 @@
+import { accountTags } from "../shared/account-tags";
 import type { OmpQuota } from "../shared/quota";
 import { isOmpProvider } from "./omp-store-state";
 
@@ -41,6 +42,15 @@ export function quotaProviderFromSession(
   if (!isOmpProvider(runtime)) return null;
   if (modelProvider) return modelProvider;
   return model?.includes("/") ? model.split("/")[0] : null;
+}
+
+/** An OMP Plugin agent's model reaches Paseo as an opaque id; its live session names the provider. */
+export function needsSessionModelProvider(provider: string, model: string | null): boolean {
+  return (
+    isOmpProvider(provider.split("/")[0]) &&
+    Boolean(model) &&
+    quotaProviderFromSession(provider, model) === null
+  );
 }
 
 export function quotaProviderLabel(provider: string | null): string {
@@ -91,9 +101,23 @@ export function quotaSeverityForProvider(
   return used.length === 0 ? "unknown" : quotaSeverityFromFraction(Math.max(...used));
 }
 
+export type QuotaAccountGroup = {
+  accountKey: string;
+  email: string | null;
+  accountService: OmpQuota["accountService"];
+  accountHost: string | null;
+  label: string | null;
+  /** Plan and organization badges, e.g. "Business", "Personal" or an organization name. */
+  tags: string[];
+  suffix: string | null;
+  quotas: OmpQuota[];
+  peakFraction: number | null;
+  severity: QuotaSeverity;
+};
+
 export type QuotaProviderGroup = {
   provider: string;
-  quotas: OmpQuota[];
+  accounts: QuotaAccountGroup[];
   peakFraction: number | null;
   severity: QuotaSeverity;
 };
@@ -118,7 +142,7 @@ export function quotaProviderGroups(
     const peakFraction = used.length === 0 ? null : Math.max(...used);
     return {
       provider,
-      quotas: [...providerQuotas].sort((a, b) => (b.usedFraction ?? -1) - (a.usedFraction ?? -1)),
+      accounts: quotaAccountGroups(providerQuotas),
       peakFraction,
       severity: quotaSeverityFromFraction(peakFraction),
     };
@@ -131,12 +155,83 @@ export function quotaProviderGroups(
   return groups;
 }
 
+function quotaAccountTags(quotas: readonly OmpQuota[], email: string | null): string[] {
+  return accountTags({
+    plan: quotas.find((quota) => quota.plan)?.plan ?? null,
+    organization: quotas.find((quota) => quota.organization)?.organization ?? null,
+    email,
+  });
+}
+
+function quotaAccountGroups(quotas: readonly OmpQuota[]): QuotaAccountGroup[] {
+  const byAccount = new Map<string, OmpQuota[]>();
+  for (const quota of quotas) {
+    const group = byAccount.get(quota.accountKey);
+    if (group) group.push(quota);
+    else byAccount.set(quota.accountKey, [quota]);
+  }
+  const accounts: QuotaAccountGroup[] = [...byAccount.entries()].map(
+    ([accountKey, accountQuotas]) => {
+      const used = accountQuotas.flatMap((quota) =>
+        quota.usedFraction === null ? [] : [quota.usedFraction],
+      );
+      const peakFraction = used.length === 0 ? null : Math.max(...used);
+      const email = accountQuotas.find((quota) => quota.email?.trim())?.email?.trim() ?? null;
+      const accountId =
+        accountQuotas.find((quota) => quota.accountId?.trim())?.accountId?.trim() ?? null;
+      const service = accountQuotas.find((quota) => quota.accountService !== null);
+      return {
+        accountKey,
+        email,
+        accountService: service?.accountService ?? null,
+        accountHost: service?.accountHost ?? null,
+        tags: quotaAccountTags(accountQuotas, email),
+        label: email ?? accountId,
+        suffix: null,
+        quotas: [...accountQuotas].sort((a, b) => (b.usedFraction ?? -1) - (a.usedFraction ?? -1)),
+        peakFraction,
+        severity: quotaSeverityFromFraction(peakFraction),
+      };
+    },
+  );
+  accounts.sort((a, b) => a.accountKey.localeCompare(b.accountKey));
+  const labelCounts = new Map<string, number>();
+  for (const account of accounts) {
+    if (account.label) {
+      labelCounts.set(account.label, (labelCounts.get(account.label) ?? 0) + 1);
+    }
+  }
+  const labelIndexes = new Map<string, number>();
+  let unnamedAccounts = 0;
+  for (const account of accounts) {
+    if (!account.label && accounts.length > 1) {
+      account.label = `Account ${++unnamedAccounts}`;
+      continue;
+    }
+    if (!account.label) {
+      continue;
+    }
+    const label = account.label;
+    const index = (labelIndexes.get(label) ?? 0) + 1;
+    labelIndexes.set(label, index);
+    if ((labelCounts.get(label) ?? 0) > 1) {
+      account.suffix = `Account ${index}`;
+    }
+  }
+  accounts.sort(
+    (a, b) =>
+      (b.peakFraction ?? -1) - (a.peakFraction ?? -1) || a.accountKey.localeCompare(b.accountKey),
+  );
+  return accounts;
+}
+
 export function quotaResetLabel(resetsAtMs: number | null, nowMs: number = Date.now()): string {
   if (resetsAtMs === null) return "";
   const remainingMs = Math.max(0, resetsAtMs - nowMs);
-  const hours = Math.floor(remainingMs / 3_600_000);
+  const totalHours = Math.floor(remainingMs / 3_600_000);
   const minutes = Math.floor((remainingMs % 3_600_000) / 60_000);
-  return hours > 0 ? `resets ${hours}h ${minutes}m` : `resets ${minutes}m`;
+  if (totalHours >= 24) return `resets ${Math.floor(totalHours / 24)}d ${totalHours % 24}h`;
+  return totalHours > 0 ? `resets ${totalHours}h ${minutes}m` : `resets ${minutes}m`;
 }
 
 export function quotaRecordedLabel(recordedAtMs: number, nowMs: number = Date.now()): string {

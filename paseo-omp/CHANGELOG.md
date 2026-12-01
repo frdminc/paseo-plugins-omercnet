@@ -1,5 +1,69 @@
 # Changelog
 
+## [5.8.3](https://github.com/omercnet/paseo-plugins/compare/paseo-omp-v5.8.2...paseo-omp-v5.8.3) (2026-11-30)
+
+
+### Bug Fixes
+
+* **deps:** support Paseo 0.18.1 ([#709](https://github.com/omercnet/paseo-plugins/issues/709)) ([6365fba](https://github.com/omercnet/paseo-plugins/commit/6365fba8dcc7a16ffaa74ec3fa2f042a5d8b02e1))
+* **paseo-omp:** classify the clear context RPC command ([#713](https://github.com/omercnet/paseo-plugins/issues/713)) ([9270e5b](https://github.com/omercnet/paseo-plugins/commit/9270e5b17599474037167d573ffc9ed55d294ae8))
+* **paseo-omp:** start slash-command helpers without a configured model ([#701](https://github.com/omercnet/paseo-plugins/issues/701)) ([fdb5cde](https://github.com/omercnet/paseo-plugins/commit/fdb5cdeba81bdac58277c9925ea394b8fa1a087f))
+* **paseo-omp:** stop catalog discovery when Paseo cancels the request ([#710](https://github.com/omercnet/paseo-plugins/issues/710)) ([e45c618](https://github.com/omercnet/paseo-plugins/commit/e45c61842112f546dfa736c5d20223c129d026cf))
+
+## [5.8.2](https://github.com/omercnet/paseo-plugins/compare/paseo-omp-v5.8.1...paseo-omp-v5.8.2) (2026-11-23)
+
+
+### Bug Fixes
+
+* **paseo-omp:** classify the OMP 19.1.0 RPC commands and call canary MCP tools as commands ([#682](https://github.com/omercnet/paseo-plugins/issues/682)) ([84e3579](https://github.com/omercnet/paseo-plugins/commit/84e35797e0ab7367719f2e864351becf82e886bd))
+
+## [5.8.1](https://github.com/omercnet/paseo-plugins/compare/paseo-omp-v5.8.0...paseo-omp-v5.8.1) (2026-11-22)
+
+
+### Bug Fixes
+
+* **deps:** support Paseo 0.17.1 ([#679](https://github.com/omercnet/paseo-plugins/issues/679)) ([b11912b](https://github.com/omercnet/paseo-plugins/commit/b11912b40e900ac5fd90072e692bb318680723d4))
+
+## [5.8.0](https://github.com/omercnet/paseo-plugins/compare/paseo-omp-v5.7.0...paseo-omp-v5.8.0) (2026-11-20)
+
+
+### Features
+
+* **paseo-omp:** tag OMP accounts with plan and organization badges ([#632](https://github.com/omercnet/paseo-plugins/issues/632)) ([@taemire](https://github.com/taemire)) ([ea1417d](https://github.com/omercnet/paseo-plugins/commit/ea1417de6505fad5730af764a8bd0812d59c1ee6))
+
+
+### Bug Fixes
+
+* **deps:** support Paseo 0.17.0-beta.1 ([b099c0e](https://github.com/omercnet/paseo-plugins/commit/b099c0ef5e1268127e84e382b8452a83413d8952))
+* **paseo-omp:** classify the OMP 18.22.0 session events ([#642](https://github.com/omercnet/paseo-plugins/issues/642)) ([28c8ed7](https://github.com/omercnet/paseo-plugins/commit/28c8ed701af6b425f3651953a05e610053f3ebaf))
+* **paseo-omp:** finish a turn whose agent_end arrives before its prompt is matched ([#659](https://github.com/omercnet/paseo-plugins/issues/659)) ([e084780](https://github.com/omercnet/paseo-plugins/commit/e084780c11a346842734ec6c9e0a4bc6417c1ac5))
+* **paseo-omp:** name an OMP Plugin agent's quota provider from its live session ([#633](https://github.com/omercnet/paseo-plugins/issues/633)) ([@taemire](https://github.com/taemire)) ([3c7d52d](https://github.com/omercnet/paseo-plugins/commit/3c7d52d893f2e77a3412f6f59f706e8b056920f4))
+* **paseo-omp:** read Hub services from the OMP 19 per-user daemon ([#663](https://github.com/omercnet/paseo-plugins/issues/663)) ([8298b5d](https://github.com/omercnet/paseo-plugins/commit/8298b5dfc88f7c3dd56aaafed7a2b1496b91f745))
+
+## [5.7.0](https://github.com/omercnet/paseo-plugins/compare/paseo-omp-v5.6.4...paseo-omp-v5.7.0) (2026-11-16)
+
+
+### Features
+
+* **paseo-omp:** label Copilot accounts with username and GHE host ([#624](https://github.com/omercnet/paseo-plugins/issues/624)) ([@taemire](https://github.com/taemire)) ([80d57b5](https://github.com/omercnet/paseo-plugins/commit/80d57b5d92fdaba0e182930ce6c663d846dbe531))
+
+
+### Bug Fixes
+
+* **deps:** keep react-dom on the catalog's react version ([#627](https://github.com/omercnet/paseo-plugins/issues/627)) ([57e9d30](https://github.com/omercnet/paseo-plugins/commit/57e9d30812dba8613bca7691d7559fd09b43d2c4))
+* **paseo-omp:** distinguish accounts in recorded quota popover ([#623](https://github.com/omercnet/paseo-plugins/issues/623)) ([@taemire](https://github.com/taemire)) ([e3d6b23](https://github.com/omercnet/paseo-plugins/commit/e3d6b235cd3e34b5da61a4ae1800cbe5890ac714))
+
+## [5.6.4](https://github.com/omercnet/paseo-plugins/compare/paseo-omp-v5.6.3...paseo-omp-v5.6.4) (2026-11-14)
+
+
+### Bug Fixes
+
+* **deps:** support Paseo 0.16.0-beta.2 ([#596](https://github.com/omercnet/paseo-plugins/issues/596)) ([052192f](https://github.com/omercnet/paseo-plugins/commit/052192f57495f3da8f94887495ff1fda0c0f04ff))
+* **paseo-omp:** give the workspace OMP panel every sidebar feature ([#611](https://github.com/omercnet/paseo-plugins/issues/611)) ([df682d7](https://github.com/omercnet/paseo-plugins/commit/df682d7e6f01ea2344362412e1e4961c12ef564c))
+* **paseo-omp:** make the canary image build tolerate missing workspaces ([#608](https://github.com/omercnet/paseo-plugins/issues/608)) ([276578d](https://github.com/omercnet/paseo-plugins/commit/276578d9cd420c8f16b21d3ae9e2ecb7a0500c53))
+* **paseo-omp:** reject live providerOptions patches in session.configure ([#601](https://github.com/omercnet/paseo-plugins/issues/601)) ([af89f94](https://github.com/omercnet/paseo-plugins/commit/af89f94ac06bc0b6921acfe3374cda146e7fdbd6))
+* **paseo-omp:** stop an agent's Hub services when it closes on OMP 18.18.9+ ([#606](https://github.com/omercnet/paseo-plugins/issues/606)) ([c97a856](https://github.com/omercnet/paseo-plugins/commit/c97a8561fa17eef3b65de584c03afc2845b4fe58))
+
 ## [5.6.3](https://github.com/omercnet/paseo-plugins/compare/paseo-omp-v5.6.2...paseo-omp-v5.6.3) (2026-11-10)
 
 

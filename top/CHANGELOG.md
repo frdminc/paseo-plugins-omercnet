@@ -1,5 +1,30 @@
 # Changelog
 
+## [2.0.1](https://github.com/omercnet/paseo-plugins/compare/top-v2.0.0...top-v2.0.1) (2026-11-30)
+
+
+### Bug Fixes
+
+* **deps:** support Paseo 0.18.1 ([#709](https://github.com/omercnet/paseo-plugins/issues/709)) ([6365fba](https://github.com/omercnet/paseo-plugins/commit/6365fba8dcc7a16ffaa74ec3fa2f042a5d8b02e1))
+
+## [2.0.0](https://github.com/omercnet/paseo-plugins/compare/top-v1.1.3...top-v2.0.0) (2026-11-22)
+
+
+### ⚠ BREAKING CHANGES
+
+* **top:** top now requires Paseo ^0.13.0; Paseo 0.11 and 0.12 hosts can no longer load it.
+
+### Features
+
+* **top:** import Icon from client/ui and require Paseo 0.13 or later ([#664](https://github.com/omercnet/paseo-plugins/issues/664)) ([6675c56](https://github.com/omercnet/paseo-plugins/commit/6675c5673aab32f04d5ac9071c743b204861e282))
+
+## [1.1.3](https://github.com/omercnet/paseo-plugins/compare/top-v1.1.2...top-v1.1.3) (2026-11-20)
+
+
+### Bug Fixes
+
+* **deps:** support Paseo 0.17.0-beta.1 ([b099c0e](https://github.com/omercnet/paseo-plugins/commit/b099c0ef5e1268127e84e382b8452a83413d8952))
+
 ## [1.1.2](https://github.com/omercnet/paseo-plugins/compare/top-v1.1.1...top-v1.1.2) (2026-11-10)
 
 

@@ -1,5 +1,19 @@
 # Changelog
 
+## [2.1.5](https://github.com/omercnet/paseo-plugins/compare/paseo-gas-city-v2.1.4...paseo-gas-city-v2.1.5) (2026-11-30)
+
+
+### Bug Fixes
+
+* **deps:** support Paseo 0.18.1 ([#709](https://github.com/omercnet/paseo-plugins/issues/709)) ([6365fba](https://github.com/omercnet/paseo-plugins/commit/6365fba8dcc7a16ffaa74ec3fa2f042a5d8b02e1))
+
+## [2.1.4](https://github.com/omercnet/paseo-plugins/compare/paseo-gas-city-v2.1.3...paseo-gas-city-v2.1.4) (2026-11-20)
+
+
+### Bug Fixes
+
+* **deps:** support Paseo 0.17.0-beta.1 ([b099c0e](https://github.com/omercnet/paseo-plugins/commit/b099c0ef5e1268127e84e382b8452a83413d8952))
+
 ## [2.1.3](https://github.com/omercnet/paseo-plugins/compare/paseo-gas-city-v2.1.2...paseo-gas-city-v2.1.3) (2026-11-10)
 
 

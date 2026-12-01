@@ -8,6 +8,31 @@
 * Warn and skip the local branch update when the source checkout is dirty instead of blocking workspace creation.
 * Show a workspace-header indicator when a worktree is behind the source branch's remote-tracking ref.
 
+## [4.0.1](https://github.com/omercnet/paseo-plugins/compare/fresh-worktrees-v4.0.0...fresh-worktrees-v4.0.1) (2026-11-30)
+
+
+### Bug Fixes
+
+* **deps:** support Paseo 0.18.1 ([#709](https://github.com/omercnet/paseo-plugins/issues/709)) ([6365fba](https://github.com/omercnet/paseo-plugins/commit/6365fba8dcc7a16ffaa74ec3fa2f042a5d8b02e1))
+
+## [4.0.0](https://github.com/omercnet/paseo-plugins/compare/fresh-worktrees-v3.1.4...fresh-worktrees-v4.0.0) (2026-11-22)
+
+
+### ⚠ BREAKING CHANGES
+
+* **fresh-worktrees:** fresh-worktrees now requires Paseo ^0.13.0; Paseo 0.11 and 0.12 hosts can no longer load it.
+
+### Features
+
+* **fresh-worktrees:** import ScrollView from client/ui and require Paseo 0.13 or later ([#667](https://github.com/omercnet/paseo-plugins/issues/667)) ([3d32f36](https://github.com/omercnet/paseo-plugins/commit/3d32f36e57ead7b237d0da33bf186074ace33f2a))
+
+## [3.1.4](https://github.com/omercnet/paseo-plugins/compare/fresh-worktrees-v3.1.3...fresh-worktrees-v3.1.4) (2026-11-20)
+
+
+### Bug Fixes
+
+* **deps:** support Paseo 0.17.0-beta.1 ([b099c0e](https://github.com/omercnet/paseo-plugins/commit/b099c0ef5e1268127e84e382b8452a83413d8952))
+
 ## [3.1.3](https://github.com/omercnet/paseo-plugins/compare/fresh-worktrees-v3.1.2...fresh-worktrees-v3.1.3) (2026-11-10)
 
 

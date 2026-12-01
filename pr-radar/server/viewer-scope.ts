@@ -4,8 +4,14 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { promisify } from "node:util";
 import type { z } from "zod";
-import type { acknowledgeViewerScope, GitHubInboxItem, viewerScope } from "../shared/viewer-scope";
+import type {
+  acknowledgeViewerScope,
+  GitHubInboxItem,
+  GitHubIssueItem,
+  viewerScope,
+} from "../shared/viewer-scope";
 import { mergeChanges } from "./changes";
+import { ghEnv } from "./workspace-ops";
 
 const execFileAsync = promisify(execFile);
 const SEARCH_LIMIT = 100;
@@ -41,6 +47,8 @@ interface Enrichment {
   mergeable: "UNKNOWN" | "MERGEABLE" | "CONFLICTING";
   mergeStateStatus: string;
   statusCheckRollup: { state: "SUCCESS" | "FAILURE" | "ERROR" | "PENDING" | "EXPECTED" } | null;
+  body?: string | null;
+  closingIssuesReferences?: { nodes?: Array<{ url?: string | null } | null> } | null;
 }
 
 interface StoredItem {
@@ -66,7 +74,7 @@ async function runGh(args: string[], timeout = COMMAND_TIMEOUT_MS): Promise<stri
   const { stdout } = await execFileAsync("gh", args, {
     timeout,
     maxBuffer: MAX_BUFFER_BYTES,
-    env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
+    env: ghEnv(),
   });
   return stdout.trim();
 }
@@ -149,6 +157,89 @@ async function searchPullRequests(
   return JSON.parse(output) as SearchRecord[];
 }
 
+interface IssueSearchRecord {
+  id: string;
+  number: number;
+  title: string;
+  url: string;
+  createdAt: string;
+  updatedAt: string;
+  author: { login: string; is_bot?: boolean; type?: string } | null;
+  repository: { nameWithOwner: string };
+  commentsCount: number;
+  labels: Array<{ name: string }>;
+}
+
+async function searchIssues(
+  filter: "author" | "assignee" | "owner",
+  viewer: string,
+  since: string,
+): Promise<{ records: IssueSearchRecord[]; failed: boolean }> {
+  const fields = [
+    "id",
+    "number",
+    "title",
+    "url",
+    "createdAt",
+    "updatedAt",
+    "author",
+    "repository",
+    "commentsCount",
+    "labels",
+  ].join(",");
+  try {
+    const output = await runSearch([
+      "search",
+      "issues",
+      `--${filter}=${viewer}`,
+      "--state=open",
+      "--archived=false",
+      `--updated=>=${since}`,
+      `--limit=${SEARCH_LIMIT}`,
+      "--sort=updated",
+      "--order=desc",
+      `--json=${fields}`,
+    ]);
+    const parsed: unknown = JSON.parse(output);
+    if (!Array.isArray(parsed)) return { records: [], failed: true };
+    return { records: parsed as IssueSearchRecord[], failed: false };
+  } catch {
+    return { records: [], failed: true };
+  }
+}
+
+/** When one issue matches several searches it is shown under the highest-ranked role. */
+const ISSUE_ROLE_RANK: Record<GitHubIssueItem["role"], number> = {
+  owner: 0,
+  assignee: 1,
+  author: 2,
+};
+
+function toIssueItem(record: IssueSearchRecord, role: GitHubIssueItem["role"]): GitHubIssueItem {
+  const labels = record.labels.map(({ name }) => name);
+  const authorKind =
+    record.author?.is_bot || record.author?.type === "Bot" || record.author?.login.endsWith("[bot]")
+      ? "bot"
+      : "human";
+  return {
+    id: record.id,
+    number: record.number,
+    url: record.url,
+    title: record.title,
+    repository: record.repository.nameWithOwner,
+    author: record.author?.login ?? null,
+    authorKind,
+    createdAt: record.createdAt,
+    updatedAt: record.updatedAt,
+    isSecurity:
+      labels.some((label) => /security|vulnerability|cve/i.test(label)) ||
+      /security|vulnerabilit|\bcve\b/i.test(record.title),
+    comments: record.commentsCount,
+    labels,
+    role,
+  };
+}
+
 async function searchScopeUrls(filter: "author" | "review-requested"): Promise<string[]> {
   const output = await runSearch([
     "search",
@@ -173,6 +264,10 @@ const enrichmentQuery = `
         mergeable
         mergeStateStatus
         statusCheckRollup { state }
+        body
+        closingIssuesReferences(first: 20) {
+          nodes { url }
+        }
       }
     }
   }
@@ -243,6 +338,26 @@ function reviewDecision(state: Enrichment | undefined): GitHubInboxItem["reviewD
   }
 }
 
+function extractLinkedIssues(state: Enrichment | undefined): string[] {
+  const urls = new Set<string>();
+  for (const node of state?.closingIssuesReferences?.nodes ?? []) {
+    const url = node?.url?.trim();
+    if (url && /^https:\/\/[^/]+\/[^/]+\/[^/]+\/issues\/\d+$/i.test(url)) {
+      urls.add(url);
+    }
+  }
+  const body = state?.body ?? "";
+  if (body) {
+    const matches = body.match(
+      /https:\/\/github\.com\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\/issues\/\d+/g,
+    );
+    for (const match of matches ?? []) {
+      urls.add(match);
+    }
+  }
+  return [...urls];
+}
+
 function toInboxItem(
   record: SearchRecord,
   role: GitHubInboxItem["role"],
@@ -277,6 +392,7 @@ function toInboxItem(
     reviewDecision: reviewDecision(state),
     role,
     changes: [],
+    linkedIssues: extractLinkedIssues(state),
   };
 }
 
@@ -362,20 +478,112 @@ interface Snapshot {
   authoredScope: string[];
   reviewRequestedScope: string[];
   inboxItems: GitHubInboxItem[];
+  issueItems: GitHubIssueItem[];
+  /** Every role whose search returned each issue; a row shows only the highest-ranked one. */
+  issueRoles: Map<string, Set<GitHubIssueItem["role"]>>;
+  issueTruncated: boolean;
+  issueSearchFailures: number;
+  /** When each role's issue search last succeeded (ms); a role's kept issues age from here. */
+  issueFreshAt: Record<GitHubIssueItem["role"], number>;
+  /** Whether each role's list hit the search cap; a kept role keeps its flag. */
+  issueTruncatedBy: Record<GitHubIssueItem["role"], boolean>;
   enrichmentFailures: number;
   acknowledgedAt: string | null;
 }
 
-/** The expensive part: ~5 s of gh searches and GraphQL enrichment. */
-async function fetchSnapshot(windowDays: number): Promise<Snapshot> {
+/**
+ * The expensive part: ~5 s of gh searches and GraphQL enrichment. `previous` is the window's last
+ * snapshot: a failed issue search keeps its role's share of the issues it held, since an empty
+ * answer from a failed call says nothing about the issues. Only for the same viewer, and only
+ * while that role's last good search is within MAX_STALE_MS, so failures cannot hide behind old
+ * data forever (the coverage note keeps reporting them). A snapshot holding kept issues can still
+ * be served for up to MAX_STALE_MS more if the refreshes after it throw outright.
+ */
+async function fetchSnapshot(windowDays: number, previous?: Snapshot): Promise<Snapshot> {
   const viewer = await viewerLogin();
   const since = new Date(Date.now() - windowDays * 24 * 60 * 60 * 1_000).toISOString().slice(0, 10);
-  const [authored, reviewRequested, authoredScope, reviewRequestedScope] = await Promise.all([
+  const [
+    authored,
+    reviewRequested,
+    authoredScope,
+    reviewRequestedScope,
+    authoredIssues,
+    assignedIssues,
+    ownedIssues,
+  ] = await Promise.all([
     searchPullRequests("author", viewer, since),
     searchPullRequests("review-requested", viewer, since),
     searchScopeUrls("author"),
     searchScopeUrls("review-requested"),
+    searchIssues("author", viewer, since),
+    searchIssues("assignee", viewer, since),
+    searchIssues("owner", viewer, since),
   ]);
+  const issueMap = new Map<string, GitHubIssueItem>();
+  const issueRoles = new Map<string, Set<GitHubIssueItem["role"]>>();
+  const addRole = (id: string, role: GitHubIssueItem["role"]) => {
+    const roles = issueRoles.get(id) ?? new Set<GitHubIssueItem["role"]>();
+    issueRoles.set(id, roles.add(role));
+  };
+  for (const [role, result] of [
+    ["owner", ownedIssues],
+    ["assignee", assignedIssues],
+    ["author", authoredIssues],
+  ] as const) {
+    for (const record of result.records) {
+      issueMap.set(record.id, toIssueItem(record, role));
+      addRole(record.id, role);
+    }
+  }
+  const searchedAt = Date.now();
+  const kept = previous?.viewer === viewer ? previous : undefined;
+  const searches = [
+    ["author", authoredIssues],
+    ["assignee", assignedIssues],
+    ["owner", ownedIssues],
+  ] as const;
+  const issueFreshAt = { author: 0, assignee: 0, owner: 0 };
+  const issueTruncatedBy = { author: false, assignee: false, owner: false };
+  const keptRoles = new Set<GitHubIssueItem["role"]>();
+  for (const [role, result] of searches) {
+    if (!result.failed) {
+      issueFreshAt[role] = searchedAt;
+      issueTruncatedBy[role] = result.records.length === SEARCH_LIMIT;
+    } else if (kept) {
+      issueFreshAt[role] = kept.issueFreshAt[role];
+      if (searchedAt - issueFreshAt[role] <= MAX_STALE_MS) {
+        keptRoles.add(role);
+        issueTruncatedBy[role] = kept.issueTruncatedBy[role];
+      }
+    }
+  }
+  // A kept row keeps every role it matched whose search failed. A role whose search succeeded
+  // without it has dropped it, but another failed role's search may still hold it.
+  for (const item of kept?.issueItems ?? []) {
+    let held = false;
+    for (const role of kept?.issueRoles.get(item.id) ?? [item.role]) {
+      if (!keptRoles.has(role)) continue;
+      addRole(item.id, role);
+      held = true;
+    }
+    // Fresh fields win over the kept row's.
+    if (held && !issueMap.has(item.id)) issueMap.set(item.id, item);
+  }
+  // The row shows the highest-ranked role among all that matched.
+  for (const [id, item] of issueMap) {
+    const roles = [...(issueRoles.get(id) ?? [item.role])];
+    const role = roles.reduce((best, next) =>
+      ISSUE_ROLE_RANK[next] > ISSUE_ROLE_RANK[best] ? next : best,
+    );
+    issueMap.set(id, { ...item, role });
+  }
+  const issueTruncated = Object.values(issueTruncatedBy).some(Boolean);
+  const issueSearchFailures = [authoredIssues, assignedIssues, ownedIssues].filter(
+    (res) => res.failed,
+  ).length;
+  const issueItems = [...issueMap.values()].sort(
+    (a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt),
+  );
   const records = new Map<string, { record: SearchRecord; role: GitHubInboxItem["role"] }>();
   for (const record of reviewRequested) records.set(record.id, { record, role: "reviewer" });
   for (const record of authored) records.set(record.id, { record, role: "author" });
@@ -432,6 +640,12 @@ async function fetchSnapshot(windowDays: number): Promise<Snapshot> {
     authoredScope,
     reviewRequestedScope,
     inboxItems,
+    issueItems,
+    issueRoles,
+    issueTruncated,
+    issueSearchFailures,
+    issueFreshAt,
+    issueTruncatedBy,
     enrichmentFailures: enrichment.failures,
     acknowledgedAt,
   };
@@ -446,17 +660,31 @@ export function projectSnapshot(snapshot: Snapshot, urls: string[]): ViewerScope
       ...scope.filter((url) => requestedUrls.has(url.toLowerCase())),
     ]),
   ];
+  const notes: string[] = [];
+  if (snapshot.enrichmentFailures > 0) {
+    notes.push(
+      `${snapshot.enrichmentFailures} GitHub detail request${snapshot.enrichmentFailures === 1 ? "" : "s"} failed; affected PRs use conservative states.`,
+    );
+  }
+  if (snapshot.issueSearchFailures > 0) {
+    notes.push(
+      `${snapshot.issueSearchFailures} GitHub issue search request${snapshot.issueSearchFailures === 1 ? "" : "s"} failed; issue list may be stale or incomplete.`,
+    );
+  }
   const coverageNote =
-    snapshot.enrichmentFailures > 0
-      ? `${snapshot.enrichmentFailures} GitHub detail request${snapshot.enrichmentFailures === 1 ? "" : "s"} failed; affected PRs use conservative states.`
+    notes.length > 0
+      ? notes.join(" ")
       : `Open PRs visible to the GitHub CLI. Organization SSO restrictions may omit results.`;
   return {
     viewer: snapshot.viewer,
     authoredUrls: withScope(snapshot.authored, snapshot.authoredScope),
     reviewRequestedUrls: withScope(snapshot.reviewRequested, snapshot.reviewRequestedScope),
     inboxItems: snapshot.inboxItems,
+    issueItems: snapshot.issueItems,
     truncated:
-      snapshot.authored.length === SEARCH_LIMIT || snapshot.reviewRequested.length === SEARCH_LIMIT,
+      snapshot.authored.length === SEARCH_LIMIT ||
+      snapshot.reviewRequested.length === SEARCH_LIMIT ||
+      snapshot.issueTruncated,
     coverageNote,
     updates: snapshot.inboxItems.filter(({ changes }) => changes.length > 0).length,
     acknowledgedAt: snapshot.acknowledgedAt,
@@ -505,7 +733,7 @@ function refreshWindow(windowDays: number): Promise<Snapshot> {
   const running = inflight.get(windowDays);
   if (running) return running;
   const started = Date.now();
-  const promise = fetchSnapshot(windowDays)
+  const promise = fetchSnapshot(windowDays, snapshots.get(windowDays)?.snapshot)
     .then((snapshot) => {
       snapshots.set(windowDays, { snapshot, at: Date.now() });
       console.log(
@@ -560,6 +788,12 @@ export async function resolveViewerScope({
     console.error("PR Radar GitHub inbox refresh failed", error);
     return errorOutput(error);
   }
+}
+
+/** Test seam: waits for running refreshes to finish, keeping the cache. */
+export async function settleViewerScopeRefreshes(): Promise<void> {
+  await Promise.allSettled([...inflight.values()]);
+  await stateQueue;
 }
 
 /** Test seam: waits for running refreshes so tests do not bleed into each other. */
